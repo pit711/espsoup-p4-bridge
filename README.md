@@ -16,7 +16,7 @@ The C6 speaks the same line protocol as on any ESPsoup board (`INFO`, `CAPS`, `F
 
 > Status: tested on the Waveshare **ESP32-P4-Module-DEV-KIT** (P4NRW32 rev. 1.3, C6FH8). The ESP32-P4-WIFI6-DEV-KIT is electrically the same board but untested.
 
-## What you need
+## Requirements
 
 | <a href="https://espsoup.com/go/p4-devkit"><img src="https://espsoup.com/amzimg/p4-devkit" width="170" alt="Waveshare ESP32-P4-Module-DEV-KIT"></a> |
 |:---:|
@@ -63,7 +63,7 @@ After that, plug in Ethernet. The bridge gets its address by DHCP and shows it i
 
 `manifest.json` lists the same files for both flashers.
 
-## Using it
+## Usage
 
 ```
 python tools/p4tool.py -t <ip> info              # bridge mode, C6 firmware, IP, SDIO clock
@@ -122,9 +122,9 @@ Measured over 100 Mbit Ethernet with 32 KB frames (`CAP16 16380`, 80 MS/s captur
 
 For comparison, the best public P4↔C6 SDIO figure we found is ~36–40 Mbit/s TCP with ESP-Hosted.
 
-## How it got from 1 to 10 MB/s
+## Optimisation
 
-The first version moved 1.06 MB/s over Ethernet. These are the steps that mattered, in order:
+The first version moved 1.06 MB/s over Ethernet. Steps, in order:
 
 | Step | `stream` |
 |---|---|
@@ -138,7 +138,7 @@ The first version moved 1.06 MB/s over Ethernet. These are the steps that matter
 
 \* measured with one round trip per frame. At that stage it was the only test available.
 
-The small things that also count:
+Further factors:
 
 - **Poll tight, but only while it matters.** Both chips spin while data flowed in the last 200 ms and fall back to a 1 ms tick otherwise. A `vTaskDelay(1)` in a hot loop costs a whole millisecond per frame.
 - **Read in multiples of 512.** SDIO reads are whole 512-byte blocks (up to 40 KB at once), and the rest waits for the next poll. The length register is read only when nothing known is pending.
@@ -148,7 +148,7 @@ The small things that also count:
 - **Serve the web app from the flash cache.** LittleFS is mounted with `CONFIG_LITTLEFS_MMAP_PARTITION`. `esp_partition_read` would stall both cores on every read and drag the stream down.
 - **Store the web app gzipped and compact.** The LittleFS image is built with `--compact`, so its 0xFF tail can be skipped: a 6 MB partition uploads only the ~2.6 MB that is used, in ~12 s.
 
-## Pitfalls we hit
+## Pitfalls
 
 - **Who owns the SDMMC host?** ESP-Hosted starts itself from a constructor and grabs the SDMMC host. `CMakeLists.txt` drops that file, so the bridge can probe for ESPsoup first and only then call `esp_hosted_init()` itself.
 - **ESP-Hosted needs room for its SDIO buffers.** Next to the web server and the 128 KB send buffer, its double buffer no longer fits into internal DMA RAM. `ESP_ERROR_CHECK` fails in `process_init_event`, and the P4 ends up in a reboot loop on any board whose C6 still runs ESP-Hosted. The fix is `CONFIG_SPIRAM` with `CONFIG_SPIRAM_USE_CAPS_ALLOC` (PSRAM only on request, so the bridge's hot path stays internal) and `CONFIG_ESP_HOSTED_MEMPOOL_PREFER_SPIRAM`. The throughput is unchanged.
