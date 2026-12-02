@@ -7,7 +7,7 @@ The Waveshare ESP32-P4 modules carry an ESP32-C6 that normally acts as the P4's 
 - **Ethernet**: TCP port `5555`, plus a web server on port `80` that serves the ESPsoup web app and streams the C6 over a WebSocket (`/ws`),
 - **USB**: the P4's USB-Serial/JTAG port.
 
-The C6 speaks the same line protocol as on any ESPsoup board (`INFO`, `CAPS`, `FREQ`, `CAP16`, `SPEC`, `RXRUN`, ...), so existing tools work unchanged. They just reach it through a network socket instead of a COM port.
+The C6 speaks the same line protocol as on any ESPsoup board (`INFO`, `CAPS`, `FREQ`, `CAP16`, `SPEC`, `RXRUN`, ...), so existing tools work unchanged. They reach it through a network socket instead of a COM port.
 
 ```
  antenna ── ESP32-C6 ══ SDIO 4-bit, 40 MHz ══ ESP32-P4 ──┬── Ethernet 100 Mbit: TCP 5555 / HTTP 80 + WebSocket
@@ -20,13 +20,13 @@ The C6 speaks the same line protocol as on any ESPsoup board (`INFO`, `CAPS`, `F
 
 | <a href="https://espsoup.com/go/p4-devkit"><img src="https://espsoup.com/amzimg/p4-devkit" width="170" alt="Waveshare ESP32-P4-Module-DEV-KIT"></a> |
 |:---:|
-| **Waveshare ESP32-P4-Module-DEV-KIT** ⭐ |
+| **Waveshare ESP32-P4-Module-DEV-KIT** |
 | ESP32-P4 + on-module ESP32-C6, 100 Mbit RJ45 — the board this project is tested on |
 | [View on Amazon](https://espsoup.com/go/p4-devkit) |
 
 Plus a USB-C data cable and an Ethernet cable. The kit variants -A/-B/-C only add a camera or a display, which the bridge doesn't use.
 
-<sub>Affiliate link (ad). As an Amazon Associate I earn from qualifying purchases — it costs you nothing extra and keeps the soup cooking.
+<sub>Affiliate link (ad). As an Amazon Associate I earn from qualifying purchases.
 Product photo comes from Amazon.</sub>
 
 ## Flashing
@@ -103,7 +103,7 @@ idf.py build                                     # -> build/www.bin (LittleFS)
 python tools/p4tool.py -t <ip> www build/www.bin
 ```
 
-`tools/sample-site/` is a small placeholder page for testing. The bridge runs fine without a web app.
+`tools/sample-site/` is a placeholder page for testing. The bridge runs without a web app.
 
 ## Performance
 
@@ -140,7 +140,7 @@ The first version moved 1.06 MB/s over Ethernet. Steps, in order:
 
 Further factors:
 
-- **Poll tight, but only while it matters.** Both chips spin while data flowed in the last 200 ms and fall back to a 1 ms tick otherwise. A `vTaskDelay(1)` in a hot loop costs a whole millisecond per frame.
+- **Tight polling only under traffic.** Both chips spin while data flowed in the last 200 ms and fall back to a 1 ms tick otherwise. A `vTaskDelay(1)` in a hot loop costs a whole millisecond per frame.
 - **Read in multiples of 512.** SDIO reads are whole 512-byte blocks (up to 40 KB at once), and the rest waits for the next poll. The length register is read only when nothing known is pending.
 - **The SDIO clock is not the bottleneck.** 50 MHz runs without errors and gains nothing. A 32 KB read takes 2.7 ms: 1.64 ms of data phase plus a ~16 µs gap per 512-byte block on the slave side. That gap does not depend on the clock or the descriptor size, and it now sets the frame period (3.0 ms). The bridge stays at 40 MHz.
 - **`-O2`** (`CONFIG_COMPILER_OPTIMIZATION_PERF`): the per-transaction software cost of the SDMMC host driver shows at these rates.
